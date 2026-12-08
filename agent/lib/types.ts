@@ -6,11 +6,12 @@ export const ruleSchema = z.object({
     .regex(/^[a-z0-9_]{1,32}$/)
     .describe("Short snake_case id, e.g. max_price, ram_16gb"),
   kind: z
-    .enum(["max_total_price", "min_rating", "in_stock", "must", "must_not"])
+    .enum(["max_total_price", "min_rating", "in_stock", "new_only", "must", "must_not"])
     .describe(
       "max_total_price: price + shipping must be <= value (in the hunt currency). " +
         "min_rating: average rating must be >= value (out of 5). " +
         "in_stock: product must be purchasable now. " +
+        "new_only: brand new, not used, refurbished or open-box. " +
         "must: a free-text requirement that must be proven true on the page. " +
         "must_not: a free-text condition that must NOT be true (e.g. refurbished).",
     ),

@@ -76,6 +76,13 @@ describe("judge", () => {
     expect(ars.results[0].note).toMatch(/USD/);
   });
 
+  it("uses structured condition for new_only", () => {
+    const only: Rule[] = [{ id: "new", kind: "new_only", text: "new only" }];
+    expect(judge(only, "USD", facts, [], {}, page).results[0]).toMatchObject({ verdict: "pass", source: "structured-data" });
+    expect(judge(only, "USD", { ...facts, condition: "refurbished" }, [], {}, page).status).toBe("reject");
+    expect(judge(only, "USD", { ...facts, condition: null }, [], {}, page).results[0].verdict).toBe("unknown");
+  });
+
   it("uses structured availability for in_stock", () => {
     const out = judge(rules, "USD", { ...facts, availability: "out_of_stock" }, goodClaims, { shipping }, page);
     expect(out.results.find((r) => r.ruleId === "stock")?.verdict).toBe("fail");
@@ -130,5 +137,6 @@ describe("numberInQuote", () => {
     expect(numberInQuote(1299.99, "Precio $ 1.299,99 final")).toBe(true);
     expect(numberInQuote(5, "Shipping: US$ 24.50")).toBe(false);
     expect(numberInQuote(0, "Envío gratis a todo el país")).toBe(true);
+    expect(numberInQuote(0, "Complimentary shipping & returns")).toBe(true);
   });
 });

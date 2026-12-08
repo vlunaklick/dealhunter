@@ -223,8 +223,16 @@ export function htmlToText(html: string): string {
     .trim();
 }
 
+const NAMED_ENTITIES: Record<string, string> = {
+  rsquo: "’", lsquo: "‘", rdquo: "”", ldquo: "“", ndash: "–", mdash: "—",
+  hellip: "…", reg: "®", trade: "™", copy: "©", sup1: "¹", sup2: "²",
+  deg: "°", euro: "€", pound: "£", times: "×", iacute: "í", aacute: "á",
+  eacute: "é", oacute: "ó", uacute: "ú", ntilde: "ñ",
+};
+
 function decodeEntities(s: string): string {
   return s
+    .replace(/&([a-z]+[0-9]?);/g, (m, name: string) => NAMED_ENTITIES[name] ?? m)
     .replace(/&nbsp;/g, " ")
     .replace(/&amp;/g, "&")
     .replace(/&lt;/g, "<")

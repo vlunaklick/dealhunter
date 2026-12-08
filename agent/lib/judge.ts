@@ -17,6 +17,7 @@ export type OfferNumbers = {
   currency: string | null;
   rating: number | null;
   availability: StructuredFacts["availability"];
+  condition: string | null;
 };
 
 export type ClaimedNumbers = {
@@ -52,7 +53,7 @@ export function quoteOnPage(quote: string | null | undefined, pageText: string):
 
 /** A claimed number only counts when the quote states that exact number. */
 export function numberInQuote(value: number, quote: string): boolean {
-  if (value === 0 && /\b(free|gratis|sin cargo|gr[aá]tis)\b/i.test(quote)) return true;
+  if (value === 0 && /\b(free|complimentary|gratis|sin cargo)\b/i.test(quote)) return true;
   const tokens = quote.match(/\d[\d.,]*/g) ?? [];
   return tokens.some((token) => {
     const n = num(token.replace(/[.,]$/, ""));
@@ -92,6 +93,7 @@ export function resolveNumbers(
       rating: pick("rating", facts.rating),
       currency: facts.currency,
       availability: facts.availability,
+      condition: facts.condition,
     },
     notes,
     quotes,
@@ -152,7 +154,16 @@ export function judge(
       };
     }
 
-    // Free-text rules (and in_stock without structured data) need a quote.
+    if (rule.kind === "new_only" && numbers.condition !== null) {
+      return {
+        ...base,
+        verdict: numbers.condition === "new" ? "pass" : "fail",
+        evidence: `condition: ${numbers.condition}`,
+        source: "structured-data",
+      };
+    }
+
+    // Free-text rules (and stock or condition without structured data) need a quote.
     if (!claim || claim.verdict === "unknown") {
       return { ...base, verdict: "unknown", evidence: null, source: "none", note: "no evidence on the page" };
     }
