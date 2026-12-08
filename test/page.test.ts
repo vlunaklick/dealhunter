@@ -34,6 +34,13 @@ describe("extractFacts", () => {
     expect(facts.rating).toBe(4.5);
   });
 
+  it("picks the product the page is about, not a related one", () => {
+    const html = `<meta property="og:title" content="Mesa Ratona Ergo Elevable">
+      <script type="application/ld+json">{"@type":"Product","name":"Silla Gaudí","offers":{"price":295000,"priceCurrency":"ARS"}}</script>
+      <script type="application/ld+json">{"@type":"Product","name":"Mesa Ratona Ergo Elevable","offers":{"price":540000,"priceCurrency":"ARS"}}</script>`;
+    expect(extractFacts(html, "https://tienda.example/productos/mesa-ratona-ergo-elevable").price).toBe(540000);
+  });
+
   it("survives broken JSON-LD blocks", () => {
     const facts = extractFacts(
       `<script type="application/ld+json">{broken</script><script type="application/ld+json">{"@type":"Product","offers":[{"price":10,"priceCurrency":"USD"}]}</script>`,

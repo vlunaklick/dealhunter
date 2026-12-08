@@ -67,7 +67,7 @@ export async function fetchPage(url: string, signal?: AbortSignal): Promise<Fetc
     finalUrl: res.url || url,
     store: hostOf(res.url || url),
     title: matchMeta(html, "og:title") ?? matchTitle(html),
-    facts: extractFacts(html),
+    facts: extractFacts(html, res.url || url),
     text,
   };
 }
@@ -80,7 +80,7 @@ export function hostOf(url: string): string {
   }
 }
 
-export function extractFacts(html: string): StructuredFacts {
+export function extractFacts(html: string, pageUrl?: string): StructuredFacts {
   const facts: StructuredFacts = {
     name: null,
     brand: null,
@@ -93,7 +93,8 @@ export function extractFacts(html: string): StructuredFacts {
     shipping: null,
   };
 
-  const product = findProduct(parseJsonLd(html));
+  const hint = `${matchMeta(html, "og:title") ?? matchTitle(html) ?? ""} ${pageUrl ? safePath(pageUrl) : ""}`;
+  const product = pickProduct(findProducts(parseJsonLd(html)), hint);
   if (product) {
     facts.name = str(product.name);
     facts.brand = str(isObj(product.brand) ? product.brand.name : product.brand);
@@ -136,7 +137,8 @@ function parseJsonLd(html: string): unknown[] {
   return out;
 }
 
-function findProduct(nodes: unknown[]): Json | null {
+function findProducts(nodes: unknown[]): Json[] {
+  const found: Json[] = [];
   const queue = [...nodes];
   while (queue.length > 0) {
     const node = queue.shift();
@@ -148,17 +150,56 @@ function findProduct(nodes: unknown[]): Json | null {
     const type = node["@type"];
     const types = Array.isArray(type) ? type : [type];
     if (types.some((t) => t === "Product" || t === "ProductGroup" || t === "IndividualProduct")) {
-      if (node["@type"] === "ProductGroup" && Array.isArray(node.hasVariant) && !node.offers) {
-        queue.unshift(...node.hasVariant);
+      if (types.includes("ProductGroup") && Array.isArray(node.hasVariant) && !node.offers) {
+        queue.push(...node.hasVariant);
         continue;
       }
-      return node;
+      found.push(node);
+      continue;
     }
     if (node["@graph"]) queue.push(node["@graph"]);
     if (node.mainEntity) queue.push(node.mainEntity);
     if (node.itemListElement) queue.push(node.itemListElement);
+    if (node.item) queue.push(node.item);
   }
-  return null;
+  return found;
+}
+
+/** Pages often embed related products too; pick the one the page is about. */
+function pickProduct(products: Json[], hint: string): Json | null {
+  if (products.length <= 1) return products[0] ?? null;
+  const want = tokens(hint);
+  let best = products[0];
+  let bestScore = -1;
+  for (const product of products) {
+    const have = tokens(`${str(product.name) ?? ""} ${str(product.url) ?? ""}`);
+    let score = 0;
+    for (const t of have) if (want.has(t)) score++;
+    if (score > bestScore) {
+      best = product;
+      bestScore = score;
+    }
+  }
+  return best;
+}
+
+function tokens(s: string): Set<string> {
+  return new Set(
+    s
+      .normalize("NFKD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .split(/[^a-z0-9]+/)
+      .filter((t) => t.length >= 3),
+  );
+}
+
+function safePath(url: string): string {
+  try {
+    return new URL(url).pathname;
+  } catch {
+    return "";
+  }
 }
 
 function firstOffer(offers: unknown): Json | null {
